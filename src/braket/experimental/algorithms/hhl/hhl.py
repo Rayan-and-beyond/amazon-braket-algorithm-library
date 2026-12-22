@@ -17,6 +17,34 @@ This implementation provides a simplified version of HHL suitable for small syst
 4. Inverse QPE: uncompute the eigenvalue register
 5. Measurement: post-select on the ancilla qubit
 
+Clock register mapping
+----------------------
+    Quantum phase estimation (QPE) writes an eigenvalue ``lambda`` of A into the
+    clock register as an integer label
+    ``k = round(lambda * scaling_factor / (2 * pi)) mod 2**num_clock_qubits``.
+    The labels are therefore phases modulo one full turn, and a negative
+    eigenvalue produces a negative phase that wraps around to the upper half of
+    the register. For example, with 3 clock qubits the labels 1, 2 and 3 stand
+    for the signed values +1, +2 and +3, while 7, 6 and 5 stand for the signed
+    values -1, -2 and -3 (two's-complement interpretation). The controlled
+    rotation decodes each label ``k`` as the signed integer ``k`` if
+    ``k < 2**(num_clock_qubits - 1)``
+    and ``k - 2**num_clock_qubits`` otherwise, and reconstructs
+    ``lambda = 2 * pi * signed_k / scaling_factor``. Because the rotation angle
+    is ``2 * arcsin(C / lambda)``, a negative ``lambda`` gives a negative
+    amplitude, which preserves the relative signs of the components of
+    A^{-1}|b>.
+
+    The signed interpretation is only unambiguous when every eigenphase lies in
+    the signed range, i.e. ``abs(lambda) * scaling_factor / (2 * pi)`` is less
+    than ``2**(num_clock_qubits - 1)``. When ``scaling_factor`` is not given, it
+    is chosen so that the eigenvalue with the largest magnitude maps to the
+    largest positive signed label ``2**(num_clock_qubits - 1) - 1``, which keeps
+    all eigenvalues of A inside that range. With a single clock qubit there is no
+    positive signed label, so the factor is instead set to
+    ``pi / max(abs(lambda))``; one clock bit cannot tell a positive phase from a
+    negative one.
+
 References:
     [1] A. W. Harrow, A. Hassidim, S. Lloyd, "Quantum algorithm for linear systems
         of equations", Phys. Rev. Lett. 103, 150502 (2009). arXiv:0811.3171
@@ -404,6 +432,12 @@ def _controlled_rotation(
         sqrt(1 - C^2/lambda_j^2)|0> + C/lambda_j|1>
 
     Measuring |1> on the ancilla post-selects the desired solution.
+
+    Clock labels are decoded as signed integers (see the module docstring): a
+    label ``k >= 2**(num_clock_qubits - 1)`` represents the negative eigenvalue
+    reconstructed from ``k - 2**num_clock_qubits``. The sign of ``lambda`` is
+    kept in the rotation, so negative eigenvalues produce negative ancilla
+    amplitudes.
 
     Args:
         clock_qubits (QubitSetInput): Clock register qubits.

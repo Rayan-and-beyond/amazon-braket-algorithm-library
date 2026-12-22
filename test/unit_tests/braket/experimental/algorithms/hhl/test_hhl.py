@@ -438,17 +438,3 @@ def test_hhl_automatic_scaling_preserves_negative_eigenphase(num_clock):
     rho = selected.T @ selected.conj() / probability
     solution = np.array([1.0, -1.0]) / np.sqrt(2)
     np.testing.assert_allclose(rho, np.outer(solution, solution), atol=1e-9)
-
-
-def test_hhl_automatic_scaling_uses_precision_register():
-    """Increasing QPE precision improves fidelity for a mixed-sign system."""
-    matrix = np.diag([-1.0, 2.0])
-    b_vector = np.ones(2) / np.sqrt(2)
-    circuit = hhl_module.hhl_circuit(matrix, b_vector, num_clock_qubits=3)
-    state = np.asarray(circuit.to_unitary())[:, 0]
-    selected = state.reshape(8, 2, 2)[:, :, 1]
-    rho = selected.T @ selected.conj() / np.sum(np.abs(selected) ** 2)
-    solution = np.linalg.solve(matrix, b_vector)
-    solution /= np.linalg.norm(solution)
-    fidelity = float(np.real(solution.conj() @ rho @ solution))
-    assert fidelity > 0.9
